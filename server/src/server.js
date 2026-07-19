@@ -7,6 +7,10 @@ import path from "path";
 import { connectDB, registerConnectionEvents, disconnectDB } from "./config/db.js";
 import galleryRoutes from "./routes/gallery.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
+import dashboardRoutes from "./routes/dashboard.routes.js";
+import pricingRoutes from "./routes/pricing.routes.js";
+import projectsRoutes from "./routes/projects.routes.js";
+import authRoutes from "./routes/auth.routes.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
 
 const PORT = process.env.PORT || 5000;
@@ -28,6 +32,10 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/gallery", galleryRoutes);
 app.use("/api/contact", contactRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/pricing", pricingRoutes);
+app.use("/api/projects", projectsRoutes);
+app.use("/api/auth", authRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
