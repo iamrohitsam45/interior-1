@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { API_BASE_URL, api, setCurrentUserRole } from "../lib/api";
+import { API_BASE_URL, setCurrentUserRole } from "../lib/api";
 
-const GOOGLE_CLIENT_ID = ""
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
-const GOOGLE_REDIRECT_URI = import.meta.env.VITE_GOOGLE_REDIRECT_URI || `${window.location.origin}/auth/google/callback`;
+const GOOGLE_REDIRECT_URI =
+  import.meta.env.VITE_GOOGLE_REDIRECT_URI ||
+  `${window.location.origin}/auth/google/callback`;
 
 function buildGoogleOAuthUrl() {
   const params = new URLSearchParams({
-    client_id: GOOGLE_CLIENT_ID || "",
+    client_id: GOOGLE_CLIENT_ID,
     redirect_uri: GOOGLE_REDIRECT_URI,
     response_type: "code",
     scope: "openid email profile",
@@ -32,22 +34,33 @@ export default function AuthPage({ onAuth }) {
     setMessage("");
 
     try {
-      const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/signup";
-      const payload = mode === "login"
-        ? { username, password }
-        : { username, password, role };
+      const endpoint =
+        mode === "login" ? "/api/auth/login" : "/api/auth/signup";
 
-      const response = await fetch(`${api.API_BASE_URL || "http://localhost:5000"}${endpoint}`, {
+      const payload =
+        mode === "login"
+          ? { username, password }
+          : { username, password, role };
+
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(payload),
       });
 
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Authentication failed.");
+
+      if (!response.ok) {
+        throw new Error(data.error || "Authentication failed.");
+      }
 
       setCurrentUserRole(data.user?.role || role);
-      onAuth(data.user);
+
+      if (onAuth) {
+        onAuth(data.user);
+      }
     } catch (err) {
       setMessage(err.message || "Authentication failed.");
     } finally {
@@ -59,8 +72,14 @@ export default function AuthPage({ onAuth }) {
     <section className="section auth-page">
       <div className="auth-card">
         <span className="eyebrow">Content access</span>
-        <h2 className="section-title">{mode === "login" ? "Log in" : "Create account"}</h2>
-        <p className="section-sub">Use admin or manager credentials to edit the website content.</p>
+
+        <h2 className="section-title">
+          {mode === "login" ? "Log in" : "Create account"}
+        </h2>
+
+        <p className="section-sub">
+          Use admin or manager credentials to edit the website content.
+        </p>
 
         <div className="auth-socials">
           <button
@@ -68,15 +87,25 @@ export default function AuthPage({ onAuth }) {
             type="button"
             onClick={() => {
               if (!GOOGLE_CLIENT_ID) {
-                setMessage("Google OAuth is not configured yet. Add VITE_GOOGLE_CLIENT_ID to continue.");
+                setMessage(
+                  "Google OAuth is not configured yet. Add VITE_GOOGLE_CLIENT_ID."
+                );
                 return;
               }
+
               window.location.assign(buildGoogleOAuthUrl());
             }}
           >
             Continue with Google
           </button>
-          <button className="btn auth-social-btn" type="button" onClick={() => setMessage("Facebook sign-in will be connected here.")}>
+
+          <button
+            className="btn auth-social-btn"
+            type="button"
+            onClick={() =>
+              setMessage("Facebook sign-in will be connected here.")
+            }
+          >
             Continue with Facebook
           </button>
         </div>
@@ -88,17 +117,33 @@ export default function AuthPage({ onAuth }) {
         <form className="auth-form" onSubmit={handleSubmit}>
           <label className="form-row">
             <span>Username</span>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} required />
+
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
           </label>
+
           <label className="form-row">
             <span>Password</span>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
           </label>
 
           {mode === "signup" && (
             <label className="form-row">
               <span>Role</span>
-              <select value={role} onChange={(e) => setRole(e.target.value)}>
+
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+              >
                 <option value="manager">Manager</option>
                 <option value="admin">Admin</option>
                 <option value="viewer">Viewer</option>
@@ -106,16 +151,34 @@ export default function AuthPage({ onAuth }) {
             </label>
           )}
 
-          <button className="btn primary" type="submit" disabled={loading}>
-            {loading ? "Please wait..." : mode === "login" ? "Log in" : "Sign up"}
+          <button
+            className="btn primary"
+            type="submit"
+            disabled={loading}
+          >
+            {loading
+              ? "Please wait..."
+              : mode === "login"
+              ? "Log in"
+              : "Sign up"}
           </button>
         </form>
 
-        <button className="btn" type="button" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
-          {mode === "login" ? "Need an account? Sign up" : "Already have an account? Log in"}
+        <button
+          className="btn"
+          type="button"
+          onClick={() =>
+            setMode(mode === "login" ? "signup" : "login")
+          }
+        >
+          {mode === "login"
+            ? "Need an account? Sign up"
+            : "Already have an account? Log in"}
         </button>
 
-        {message && <p className="form-note form-note--error">{message}</p>}
+        {message && (
+          <p className="form-note form-note--error">{message}</p>
+        )}
       </div>
     </section>
   );
