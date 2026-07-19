@@ -4,32 +4,85 @@ import cors from "cors";
 import morgan from "morgan";
 import path from "path";
 
-import { connectDB, registerConnectionEvents, disconnectDB } from "./config/db.js";
+import {
+  connectDB,
+  registerConnectionEvents,
+  disconnectDB,
+} from "./config/db.js";
+
 import galleryRoutes from "./routes/gallery.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import pricingRoutes from "./routes/pricing.routes.js";
 import projectsRoutes from "./routes/projects.routes.js";
 import authRoutes from "./routes/auth.routes.js";
-import { notFound, errorHandler } from "./middleware/errorHandler.js";
 
-const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://user1:12345@cluster0.hfq6snl.mongodb.net/?appName=Cluster0";
-const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+import { notFound, errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
 
-app.use(cors({ origin: CLIENT_URL }));
-app.use(express.json({ limit: "2mb" }));
-app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+const PORT = process.env.PORT || 5000;
+const MONGO_URI = process.env.MONGO_URI;
 
-// Serve uploaded images: e.g. GET /uploads/gallery/<file>
+if (!MONGO_URI) {
+  console.error("❌ MONGO_URI environment variable is missing.");
+  process.exit(1);
+}
+
+// Allowed frontend URLs
+const allowedOrigins = [
+  process.env.CLIENT_URL,
+  "http://localhost:5173",
+].filter(Boolean);
+
+// Middleware
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Allow Postman/server-to-server requests
+      if (!origin) return callback(null, true);
+
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("CORS: Origin not allowed"));
+    },
+    credentials: true,
+  })
+);
+
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true }));
+
+app.use(
+  morgan(process.env.NODE_ENV === "production" ? "combined" : "dev")
+);
+
+// Static files
 app.use("/uploads", express.static(path.resolve("uploads")));
 
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", uptime: process.uptime() });
+// Root Route
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "🚀 Interior Design API is running successfully.",
+    version: "1.0.0",
+    health: "/api/health",
+  });
 });
 
+// Health Check
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    status: "OK",
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// API Routes
 app.use("/api/gallery", galleryRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/dashboard", dashboardRoutes);
@@ -37,36 +90,58 @@ app.use("/api/pricing", pricingRoutes);
 app.use("/api/projects", projectsRoutes);
 app.use("/api/auth", authRoutes);
 
+// 404 Handler
 app.use(notFound);
+
+// Error Handler
 app.use(errorHandler);
 
 let server;
 
 async function start() {
-  registerConnectionEvents();
-  await connectDB(MONGO_URI);
+  try {
+    registerConnectionEvents();
 
-  server = app.listen(PORT, () => {
-    console.log(`[server] listening on http://localhost:${PORT}`);
-  });
+    await connectDB(MONGO_URI);
+
+    server = app.listen(PORT, () => {
+      console.log(`🚀 Server running on port ${PORT}`);
+      console.log(`🌐 Local: http://localhost:${PORT}`);
+    });
+  } catch (err) {
+    console.error("❌ Failed to start server:", err);
+    process.exit(1);
+  }
 }
 
 async function shutdown(signal) {
-  console.log(`\n[server] ${signal} received, shutting down gracefully...`);
-  if (server) {
-    await new Promise((resolve) => server.close(resolve));
+  console.log(`\n${signal} received. Shutting down...`);
+
+  try {
+    if (server) {
+      await new Promise((resolve) => server.close(resolve));
+    }
+
+    await disconnectDB();
+
+    console.log("✅ Server stopped.");
+    process.exit(0);
+  } catch (err) {
+    console.error(err);
+    process.exit(1);
   }
-  await disconnectDB();
-  process.exit(0);
 }
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
+
 process.on("unhandledRejection", (reason) => {
-  console.error("[server] unhandled rejection:", reason);
+  console.error("Unhandled Rejection:", reason);
 });
 
-start().catch((err) => {
-  console.error("[server] failed to start:", err.message);
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught Exception:", err);
   process.exit(1);
 });
+
+start();
