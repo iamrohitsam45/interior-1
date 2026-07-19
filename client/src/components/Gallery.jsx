@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, assetUrl } from "../lib/api";
+import Gallery3DPreview from "./Gallery3DPreview";
 
 const FALLBACK_IMAGES = [
   { url: "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=800&q=80", alt: "Living room with linen sofa and brass floor lamp", span: "tall" },
@@ -30,6 +31,15 @@ export default function Gallery() {
   const [selectedCount, setSelectedCount] = useState(0);
   const [uploadStatus, setUploadStatus] = useState("idle");
   const [uploadMessage, setUploadMessage] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
+  const [previewModes, setPreviewModes] = useState({});
+  const [viewerImage, setViewerImage] = useState(null);
+  const [viewerRotation, setViewerRotation] = useState(0);
+  const [viewerDragStart, setViewerDragStart] = useState(null);
+  const [wireframe, setWireframe] = useState(true);
+  const [edgeOpacity, setEdgeOpacity] = useState(0.85);
+  const [zoom, setZoom] = useState(1.03);
+  const [rotationSensitivity, setRotationSensitivity] = useState(0.45);
 
   useEffect(() => {
     let ignore = false;
@@ -96,6 +106,82 @@ export default function Gallery() {
     }
   };
 
+  const handleDelete = async (id) => {
+    if (!id) return;
+
+    setDeletingId(id);
+    try {
+      await api.deleteGalleryImage(id);
+      setServerImages((current) => current.filter((img) => (img._id || img.id) !== id));
+      setPreviewModes((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+      setUploadStatus("idle");
+      setUploadMessage("Image deleted.");
+    } catch (err) {
+      setUploadStatus("error");
+      setUploadMessage(err.message || "Delete failed.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const setPreviewMode = (id, mode) => {
+    if (!id) return;
+    setPreviewModes((current) => ({ ...current, [id]: mode }));
+  };
+
+  const openViewer = (image) => {
+    if (!image) return;
+    setViewerImage(image);
+    setViewerRotation(0);
+    setViewerDragStart(null);
+  };
+
+  const closeViewer = () => {
+    setViewerImage(null);
+    setViewerRotation(0);
+    setViewerDragStart(null);
+  };
+
+  const handleViewerPointerDown = (event) => {
+    setViewerDragStart(event.clientX);
+  };
+
+  const handleViewerPointerMove = (event) => {
+    if (viewerDragStart === null) return;
+    const delta = event.clientX - viewerDragStart;
+    setViewerRotation((current) => current + delta * rotationSensitivity);
+    setViewerDragStart(event.clientX);
+  };
+
+  const handleViewerPointerUp = () => {
+    setViewerDragStart(null);
+  };
+
+  useEffect(() => {
+    if (!viewerImage) return;
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        closeViewer();
+      }
+    };
+
+    const onViewerClose = () => {
+      closeViewer();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("gallery-viewer:close", onViewerClose);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("gallery-viewer:close", onViewerClose);
+    };
+  }, [viewerImage]);
+
   return (
     <section id="gallery" className="section gallery">
       <div className="section-head">
@@ -148,19 +234,96 @@ export default function Gallery() {
         <p className="gallery__empty">No gallery photos in the database yet.</p>
       )}
 
+      {viewerImage && (
+        <div className="gallery__viewer" role="dialog" aria-modal="true" aria-label="360 degree image preview" onPointerUp={handleViewerPointerUp} onPointerLeave={handleViewerPointerUp}>
+          <div className="gallery__viewer__panel">
+            <div className="gallery__viewer__toolbar">
+              <div>
+                <p className="gallery__viewer__eyebrow">Full-screen 360° view</p>
+                <h3>{viewerImage.title || viewerImage.alt}</h3>
+              </div>
+              <button type="button" className="gallery__viewer__close" onClick={closeViewer}>
+                Close
+              </button>
+            </div>
+            <div className="gallery__viewer__controls">
+              <label>
+                <span>Wireframe</span>
+                <input type="checkbox" checked={wireframe} onChange={(event) => setWireframe(event.target.checked)} />
+              </label>
+              <label>
+                <span>Edge opacity</span>
+                <input type="range" min="0.2" max="1" step="0.05" value={edgeOpacity} onChange={(event) => setEdgeOpacity(Number(event.target.value))} />
+              </label>
+              <label>
+                <span>Zoom</span>
+                <input type="range" min="0.9" max="1.4" step="0.01" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
+              </label>
+              <label>
+                <span>Rotation</span>
+                <input type="range" min="0.2" max="1" step="0.05" value={rotationSensitivity} onChange={(event) => setRotationSensitivity(Number(event.target.value))} />
+              </label>
+            </div>
+            <div className="gallery__viewer__stage" onPointerDown={handleViewerPointerDown} onPointerMove={handleViewerPointerMove}>
+              <Gallery3DPreview
+                imageUrl={viewerImage.url}
+                rotation={viewerRotation}
+                edgeOpacity={edgeOpacity}
+                wireframe={wireframe}
+                zoom={zoom}
+                alt={viewerImage.alt}
+              />
+            </div>
+            <p className="gallery__viewer__hint">Drag to rotate, then tune the wireframe look and motion to match the space.</p>
+          </div>
+        </div>
+      )}
+
       {displayImages.length > 0 && (
         <div className="gallery__grid">
-          {displayImages.map((img) => (
-            <figure className={`gallery__item ${img.span === "tall" ? "gallery__item--tall" : ""}`} key={img.id}>
-              <img src={img.url} alt={img.alt} loading="lazy" />
-              {(img.title || img.category) && (
-                <figcaption className="gallery__caption">
-                  {img.title && <span>{img.title}</span>}
-                  {img.category && <small>{img.category}</small>}
-                </figcaption>
-              )}
-            </figure>
-          ))}
+          {displayImages.map((img) => {
+            const mode = previewModes[img.id] || "normal";
+
+            return (
+              <figure className={`gallery__item ${img.span === "tall" ? "gallery__item--tall" : ""}`} key={img.id}>
+                <div className="gallery__view-toggle" role="group" aria-label={`View options for ${img.alt || "image"}`}>
+                  <button
+                    type="button"
+                    className={`gallery__view-btn ${mode === "normal" ? "gallery__view-btn--active" : ""}`}
+                    onClick={() => setPreviewMode(img.id, "normal")}
+                  >
+                    Normal
+                  </button>
+                  <button
+                    type="button"
+                    className={`gallery__view-btn ${mode === "3d" ? "gallery__view-btn--active" : ""}`}
+                    onClick={() => {
+                      setPreviewMode(img.id, "3d");
+                      openViewer(img);
+                    }}
+                  >
+                    360°
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="gallery__delete"
+                  aria-label={`Delete ${img.alt || "image"}`}
+                  onClick={() => handleDelete(img.id)}
+                  disabled={deletingId === img.id}
+                >
+                  {deletingId === img.id ? "…" : "✕"}
+                </button>
+                <img src={img.url} alt={img.alt} loading="lazy" />
+                {(img.title || img.category) && (
+                  <figcaption className="gallery__caption">
+                    {img.title && <span>{img.title}</span>}
+                    {img.category && <small>{img.category}</small>}
+                  </figcaption>
+                )}
+              </figure>
+            );
+          })}
         </div>
       )}
     </section>

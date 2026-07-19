@@ -34,7 +34,7 @@ export default function Contact() {
           </p>
           <ul className="contact__details">
             <li><span>Studio line</span><a href="tel:+919876543210">+91 98765 43210</a></li>
-            <li><span>Email</span><a href="mailto:hello@verandah.studio">hello@verandah.studio</a></li>
+            <li><span>Email</span><a href="mailto:hello@sarvah.in">hello@sarvah.in</a></li>
             <li><span>Hours</span><span>Tue–Sun, 10am – 7pm</span></li>
           </ul>
         </div>
