@@ -11,7 +11,7 @@ export default function Hero() {
           Rooms drafted<br />around how<br /><em>you</em> actually live.
         </h1>
         <p className="hero__sub">
-          Verandah Studio plans, sources and builds interiors end to end —
+          Sarvah &nbsp;Interior and Infrastructure plans, sources and builds interiors end to end —
           from the first measured sketch to the last placed cushion.
           Drag your cursor across the blueprint above; it's how we start every room.
         </p>
