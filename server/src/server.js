@@ -22,7 +22,9 @@ import { notFound, errorHandler } from "./middleware/errorHandler.js";
 const app = express();
 
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = "mongodb+srv://user1:12345@cluster0.hfq6snl.mongodb.net/?appName=Cluster0";
+
+// ✅ FIXED: use the real env var instead of a hardcoded string
+const MONGO_URI = process.env.MONGO_URI;
 
 if (!MONGO_URI) {
   console.error("❌ MONGO_URI environment variable is missing.");
@@ -35,17 +37,21 @@ const allowedOrigins = [
   "http://localhost:5173",
 ].filter(Boolean);
 
+console.log("✅ Allowed CORS origins:", allowedOrigins);
+
 // Middleware
 app.use(
   cors({
     origin(origin, callback) {
-      // Allow Postman/server-to-server requests
+      // Allow Postman/server-to-server requests (no origin header)
       if (!origin) return callback(null, true);
 
       if (allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
 
+      // ✅ Log rejected origins so you can see mismatches in Render logs
+      console.log("❌ CORS rejected origin:", origin, "Allowed:", allowedOrigins);
       return callback(new Error("CORS: Origin not allowed"));
     },
     credentials: true,
