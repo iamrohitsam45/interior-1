@@ -1,4 +1,4 @@
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || "https://interior-1-mwyb.onrender.com").replace(/\/+$/, "");
 
 export const AUTH_STORAGE_KEY = "contentAuthUser";
 
