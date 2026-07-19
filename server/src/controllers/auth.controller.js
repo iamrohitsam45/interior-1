@@ -5,6 +5,14 @@ const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || ""
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || ""
 const GOOGLE_SCOPE = "openid email profile";
 
+function firstConfiguredClientUrl() {
+  return (process.env.CLIENT_URL || "http://localhost:5173")
+    .split(",")
+    .map((url) => url.trim())
+    .map((url) => url.replace(/\/+$/, ""))
+    .filter(Boolean)[0] || "http://localhost:5173";
+}
+
 function normalizeRole(role) {
   const normalized = String(role || "").trim().toLowerCase();
   return ["admin", "manager", "viewer"].includes(normalized) ? normalized : "viewer";
@@ -132,7 +140,7 @@ export async function googleCallback(req, res, next) {
       await user.save();
     }
 
-    const frontendUrl = process.env.CLIENT_URL || "http://localhost:5173";
+    const frontendUrl = firstConfiguredClientUrl();
     const params = new URLSearchParams({
       auth: "google",
       username,

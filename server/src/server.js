@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 import path from "path";
+import { fileURLToPath } from "url";
 
 import {
   connectDB,
@@ -22,37 +23,48 @@ import { notFound, errorHandler } from "./middleware/errorHandler.js";
 const app = express();
 
 const PORT = process.env.PORT || 5000;
-
-// ✅ FIXED: use the real env var instead of a hardcoded string
-const MONGO_URI = process.env.MONGO_URI;
+const NODE_ENV = process.env.NODE_ENV || "development";
+const LOCAL_MONGO_URI = "mongodb://127.0.0.1:27017/verandah_studio";
+const MONGO_URI = process.env.MONGO_URI || (NODE_ENV === "production" ? "" : LOCAL_MONGO_URI);
 
 if (!MONGO_URI) {
-  console.error("❌ MONGO_URI environment variable is missing.");
+  console.error("MONGO_URI environment variable is missing.");
+  console.error("Set MONGO_URI in Render environment variables before deploying the server.");
   process.exit(1);
 }
 
-// Allowed frontend URLs
-const allowedOrigins = [
-  process.env.CLIENT_URL,
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SERVER_ROOT = path.resolve(__dirname, "..");
+const UPLOAD_IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]);
+
+const DEFAULT_ALLOWED_ORIGINS = [
   "http://localhost:5173",
-].filter(Boolean);
+  "http://127.0.0.1:5173",
+  "https://interior-1.onrender.com",
+  "https://interior-1-new.onrender.com",
+];
 
-console.log("✅ Allowed CORS origins:", allowedOrigins);
+const allowedOrigins = [
+  ...DEFAULT_ALLOWED_ORIGINS,
+  ...(process.env.CLIENT_URL || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+].map((origin) => origin.replace(/\/+$/, ""));
 
-// Middleware
+const allowedOriginSet = new Set(allowedOrigins);
+
+console.log("Allowed CORS origins:", [...allowedOriginSet]);
+
 app.use(
   cors({
     origin(origin, callback) {
-      // Allow Postman/server-to-server requests (no origin header)
-      if (!origin) return callback(null, true);
-
-      if (allowedOrigins.includes(origin)) {
+      if (!origin || allowedOriginSet.has(origin)) {
         return callback(null, true);
       }
 
-      // ✅ Log rejected origins so you can see mismatches in Render logs
-      console.log("❌ CORS rejected origin:", origin, "Allowed:", allowedOrigins);
-      return callback(new Error("CORS: Origin not allowed"));
+      console.warn("CORS rejected origin:", origin);
+      return callback(new Error(`CORS: origin not allowed (${origin})`));
     },
     credentials: true,
   })
@@ -60,25 +72,24 @@ app.use(
 
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
+app.use(morgan(NODE_ENV === "production" ? "combined" : "dev"));
 
-app.use(
-  morgan(process.env.NODE_ENV === "production" ? "combined" : "dev")
-);
+app.use("/uploads", (req, res, next) => {
+  if (!UPLOAD_IMAGE_EXTENSIONS.has(path.extname(req.path).toLowerCase())) {
+    return res.status(404).json({ error: "File not found." });
+  }
+  return next();
+}, express.static(path.join(SERVER_ROOT, "uploads")));
 
-// Static files
-app.use("/uploads", express.static(path.resolve("uploads")));
-
-// Root Route
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,
-    message: "🚀 Interior Design API is running successfully.",
+    message: "Interior Design API is running successfully.",
     version: "1.0.0",
     health: "/api/health",
   });
 });
 
-// Health Check
 app.get("/api/health", (_req, res) => {
   res.status(200).json({
     success: true,
@@ -88,7 +99,6 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-// API Routes
 app.use("/api/gallery", galleryRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/dashboard", dashboardRoutes);
@@ -96,10 +106,7 @@ app.use("/api/pricing", pricingRoutes);
 app.use("/api/projects", projectsRoutes);
 app.use("/api/auth", authRoutes);
 
-// 404 Handler
 app.use(notFound);
-
-// Error Handler
 app.use(errorHandler);
 
 let server;
@@ -107,15 +114,14 @@ let server;
 async function start() {
   try {
     registerConnectionEvents();
-
     await connectDB(MONGO_URI);
 
     server = app.listen(PORT, () => {
-      console.log(`🚀 Server running on port ${PORT}`);
-      console.log(`🌐 Local: http://localhost:${PORT}`);
+      console.log(`Server running on port ${PORT}`);
+      console.log(`Local: http://localhost:${PORT}`);
     });
   } catch (err) {
-    console.error("❌ Failed to start server:", err);
+    console.error("Failed to start server:", err);
     process.exit(1);
   }
 }
@@ -129,8 +135,7 @@ async function shutdown(signal) {
     }
 
     await disconnectDB();
-
-    console.log(" Server stopped.");
+    console.log("Server stopped.");
     process.exit(0);
   } catch (err) {
     console.error(err);

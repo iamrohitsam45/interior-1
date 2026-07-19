@@ -1,14 +1,15 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
 import { v4 as uuidv4 } from "uuid";
 
-const UPLOAD_DIR = path.resolve("uploads/gallery");
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SERVER_ROOT = path.resolve(__dirname, "../..");
+const UPLOAD_DIR = path.join(SERVER_ROOT, "uploads", "gallery");
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 const MAX_FILE_SIZE_MB = Number(process.env.MAX_FILE_SIZE_MB || 5);
 
-// Make sure the folder exists before multer tries to write into it —
-// avoids a confusing ENOENT the first time the server runs on a fresh clone.
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const storage = multer.diskStorage({
