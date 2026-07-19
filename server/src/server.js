@@ -22,7 +22,7 @@ import { notFound, errorHandler } from "./middleware/errorHandler.js";
 const app = express();
 
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI;
+const MONGO_URI = "mongodb+srv://user1:12345@cluster0.hfq6snl.mongodb.net/?appName=Cluster0";
 
 if (!MONGO_URI) {
   console.error("❌ MONGO_URI environment variable is missing.");
@@ -124,7 +124,7 @@ async function shutdown(signal) {
 
     await disconnectDB();
 
-    console.log("✅ Server stopped.");
+    console.log(" Server stopped.");
     process.exit(0);
   } catch (err) {
     console.error(err);
