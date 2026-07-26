@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { getAuth, clerkClient } from "@clerk/express";
 import User from "../models/User.js";
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || ""
@@ -150,5 +151,50 @@ export async function googleCallback(req, res, next) {
     res.redirect(`${frontendUrl.replace(/\/+$/, "")}/?${params.toString()}`);
   } catch (err) {
     next(err);
+  }
+}
+
+export async function clerkSync(req, res) {
+  try {
+    const { userId } = getAuth(req);
+    const { role } = req.body;
+
+    let user = await User.findOne({ clerkUserId: userId });
+
+    if (!user) {
+      if (!role) {
+        return res.json({ needsRole: true });
+      }
+
+      const clerkUser = await clerkClient.users.getUser(userId);
+      const username =
+        clerkUser.username ||
+        clerkUser.primaryEmailAddress?.emailAddress ||
+        `user_${userId.slice(-8)}`;
+
+      // In case a local/Google account already exists with this username
+      const existing = await User.findOne({ username });
+
+      if (existing) {
+        existing.clerkUserId = userId;
+        existing.provider = "clerk";
+        await existing.save();
+        user = existing;
+      } else {
+        user = await User.create({
+          username,
+          role,
+          clerkUserId: userId,
+          provider: "clerk",
+        });
+      }
+    }
+
+    res.json({
+      user: { id: user._id, username: user.username, role: user.role },
+    });
+  } catch (err) {
+    console.error("Clerk sync failed:", err);
+    res.status(500).json({ error: "Sync failed." });
   }
 }

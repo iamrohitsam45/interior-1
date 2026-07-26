@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { api, hasContentEditAccess } from "../lib/api";
 
 const defaultContent = {
@@ -41,6 +43,16 @@ const defaultContent = {
   ],
 };
 
+function getToastTheme() {
+  if (typeof document === "undefined") return "dark";
+  const attr = document.documentElement.getAttribute("data-theme");
+  if (attr === "light") return "light";
+  if (attr === "dark") return "dark";
+  return window.matchMedia("(prefers-color-scheme: light)").matches
+    ? "light"
+    : "dark";
+}
+
 export default function ProjectsHandled() {
   const [content, setContent] = useState(defaultContent);
   const [editing, setEditing] = useState(false);
@@ -56,10 +68,14 @@ export default function ProjectsHandled() {
         setContent({
           ...defaultContent,
           ...data,
-          projects: data.projects?.length ? data.projects : defaultContent.projects,
+          projects: data.projects?.length
+            ? data.projects
+            : defaultContent.projects,
         });
       } catch (err) {
-        setStatusMessage(err.message || "Could not load projects data.");
+        const msg = err.message || "Could not load projects data.";
+        setStatusMessage(msg);
+        toast.error(msg, { theme: getToastTheme() });
       } finally {
         setLoading(false);
       }
@@ -80,34 +96,48 @@ export default function ProjectsHandled() {
   }, []);
 
   useEffect(() => {
-    if (!canEdit) {
-      setEditing(false);
-    }
+    if (!canEdit) setEditing(false);
   }, [canEdit]);
 
-  const updateField = (field, value) => setContent((current) => ({ ...current, [field]: value }));
-  const updateProject = (index, field, value) => setContent((current) => ({
-    ...current,
-    projects: current.projects.map((project, projectIndex) => projectIndex === index ? { ...project, [field]: value } : project),
-  }));
-  const addProject = () => setContent((current) => ({
-    ...current,
-    projects: [
-      ...current.projects,
-      {
-        n: `${current.projects.length + 1}`.padStart(2, "0"),
-        name: "New Project",
-        type: "New place",
-        year: "2026",
-        desc: "Add a short project description here.",
-        img: "",
-      },
-    ],
-  }));
-  const removeProject = (index) => setContent((current) => ({
-    ...current,
-    projects: current.projects.filter((_, projectIndex) => projectIndex !== index),
-  }));
+  const updateField = (field, value) =>
+    setContent((current) => ({ ...current, [field]: value }));
+
+  const updateProject = (index, field, value) =>
+    setContent((current) => ({
+      ...current,
+      projects: current.projects.map((project, projectIndex) =>
+        projectIndex === index ? { ...project, [field]: value } : project
+      ),
+    }));
+
+  const addProject = () => {
+    setContent((current) => ({
+      ...current,
+      projects: [
+        ...current.projects,
+        {
+          n: `${current.projects.length + 1}`.padStart(2, "0"),
+          name: "New Project",
+          type: "New place",
+          year: "2026",
+          desc: "Add a short project description here.",
+          img: "",
+        },
+      ],
+    }));
+    toast.info("New project added", { theme: getToastTheme() });
+  };
+
+  const removeProject = (index) => {
+    const name = content.projects[index]?.name || "Project";
+    setContent((current) => ({
+      ...current,
+      projects: current.projects.filter(
+        (_, projectIndex) => projectIndex !== index
+      ),
+    }));
+    toast.success(`“${name}” removed`, { theme: getToastTheme() });
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -117,8 +147,13 @@ export default function ProjectsHandled() {
       await api.updateProjectsContent(content);
       setEditing(false);
       setStatusMessage("Projects updated.");
+      toast.success("Projects saved successfully", {
+        theme: getToastTheme(),
+      });
     } catch (err) {
-      setStatusMessage(err.message || "Could not save projects.");
+      const msg = err.message || "Could not save projects.";
+      setStatusMessage(msg);
+      toast.error(msg, { theme: getToastTheme() });
     } finally {
       setSaving(false);
     }
@@ -126,17 +161,70 @@ export default function ProjectsHandled() {
 
   return (
     <section id="projects" className="section projects">
+      <ToastContainer
+        position="bottom-right"
+        autoClose={3200}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+        theme={getToastTheme()}
+        toastStyle={{
+          fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+          fontSize: "0.9rem",
+          borderRadius: "10px",
+        }}
+      />
+
       <div className="section-head">
         <div>
-          <span className="eyebrow">{editing ? <input className="pricing__input pricing__input--eyebrow" value={content.eyebrow} onChange={(e) => updateField("eyebrow", e.target.value)} /> : content.eyebrow}</span>
-          <h2 className="section-title">{editing ? <input className="pricing__input pricing__input--title" value={content.heading} onChange={(e) => updateField("heading", e.target.value)} /> : content.heading}</h2>
+          <span className="eyebrow">
+            {editing ? (
+              <input
+                className="pricing__input pricing__input--eyebrow"
+                value={content.eyebrow}
+                onChange={(e) => updateField("eyebrow", e.target.value)}
+              />
+            ) : (
+              content.eyebrow
+            )}
+          </span>
+          <h2 className="section-title">
+            {editing ? (
+              <input
+                className="pricing__input pricing__input--title"
+                value={content.heading}
+                onChange={(e) => updateField("heading", e.target.value)}
+              />
+            ) : (
+              content.heading
+            )}
+          </h2>
         </div>
+
         <div className="pricing__actions">
-          <button className="btn" type="button" onClick={() => setEditing((value) => !value)} disabled={!canEdit}>
-            {editing ? "Cancel" : canEdit ? "Edit projects" : "Admin/manager access"}
+          <button
+            className="btn"
+            type="button"
+            onClick={() => setEditing((value) => !value)}
+            disabled={!canEdit}
+          >
+            {editing
+              ? "Cancel"
+              : canEdit
+              ? "Edit projects"
+              : "Admin/manager access"}
           </button>
           {editing && (
-            <button className="btn primary" type="button" onClick={handleSave} disabled={saving}>
+            <button
+              className="btn primary"
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+            >
               {saving ? "Saving..." : "Save changes"}
             </button>
           )}
@@ -144,51 +232,110 @@ export default function ProjectsHandled() {
       </div>
 
       {statusMessage && <p className="dashboard__status">{statusMessage}</p>}
-      {!canEdit && !editing && <p className="dashboard__status">Admin or manager access is required to edit this section.</p>}
-      {loading && <p className="gallery__status">Loading projects content…</p>}
+      {!canEdit && !editing && (
+        <p className="dashboard__status">
+          Admin or manager access is required to edit this section.
+        </p>
+      )}
+      {loading && (
+        <p className="gallery__status">Loading projects content…</p>
+      )}
 
       {editing ? (
         <div className="pricing__editor">
           <label className="pricing__field">
             <span>Intro Copy</span>
-            <textarea className="pricing__textarea" value={content.subtext} onChange={(e) => updateField("subtext", e.target.value)} />
+            <textarea
+              className="pricing__textarea"
+              value={content.subtext}
+              onChange={(e) => updateField("subtext", e.target.value)}
+            />
           </label>
+
           <div className="pricing__editor__plans">
             {(content.projects || []).map((project, index) => (
-              <div className="pricing__editor__plan" key={`${project.name}-${index}`}>
+              <div
+                className="pricing__editor__plan"
+                key={`${project.name}-${index}`}
+              >
                 <div className="pricing__editor__plan-head">
                   <h3>Project #{index + 1}</h3>
-                  <button className="btn" type="button" onClick={() => removeProject(index)}>
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={() => removeProject(index)}
+                  >
                     Remove
                   </button>
                 </div>
+
                 <label className="pricing__field">
                   <span>Number</span>
-                  <input className="pricing__input" value={project.n} onChange={(e) => updateProject(index, "n", e.target.value)} />
+                  <input
+                    className="pricing__input"
+                    value={project.n}
+                    onChange={(e) => updateProject(index, "n", e.target.value)}
+                  />
                 </label>
+
                 <label className="pricing__field">
                   <span>Name</span>
-                  <input className="pricing__input" value={project.name} onChange={(e) => updateProject(index, "name", e.target.value)} />
+                  <input
+                    className="pricing__input"
+                    value={project.name}
+                    onChange={(e) =>
+                      updateProject(index, "name", e.target.value)
+                    }
+                  />
                 </label>
+
                 <label className="pricing__field">
                   <span>Type</span>
-                  <input className="pricing__input" value={project.type} onChange={(e) => updateProject(index, "type", e.target.value)} />
+                  <input
+                    className="pricing__input"
+                    value={project.type}
+                    onChange={(e) =>
+                      updateProject(index, "type", e.target.value)
+                    }
+                  />
                 </label>
+
                 <label className="pricing__field">
                   <span>Year</span>
-                  <input className="pricing__input" value={project.year} onChange={(e) => updateProject(index, "year", e.target.value)} />
+                  <input
+                    className="pricing__input"
+                    value={project.year}
+                    onChange={(e) =>
+                      updateProject(index, "year", e.target.value)
+                    }
+                  />
                 </label>
+
                 <label className="pricing__field">
                   <span>Image URL</span>
-                  <input className="pricing__input" value={project.img} onChange={(e) => updateProject(index, "img", e.target.value)} />
+                  <input
+                    className="pricing__input"
+                    value={project.img}
+                    onChange={(e) =>
+                      updateProject(index, "img", e.target.value)
+                    }
+                  />
                 </label>
+
                 <label className="pricing__field">
                   <span>Description</span>
-                  <textarea className="pricing__textarea" value={project.desc} onChange={(e) => updateProject(index, "desc", e.target.value)} />
+                  <textarea
+                    className="pricing__textarea"
+                    value={project.desc}
+                    onChange={(e) =>
+                      updateProject(index, "desc", e.target.value)
+                    }
+                  />
                 </label>
               </div>
             ))}
           </div>
+
           <button className="btn" type="button" onClick={addProject}>
             Add project
           </button>
@@ -198,10 +345,20 @@ export default function ProjectsHandled() {
           <p className="section-sub">{content.subtext}</p>
           <div className="projects__list">
             {(content.projects || []).map((project) => (
-              <article className="project-row" key={`${project.name}-${project.n}`}>
+              <article
+                className="project-row"
+                key={`${project.name}-${project.n}`}
+              >
                 <span className="project-row__n">{project.n}</span>
                 <div className="project-row__media">
-                  <img src={project.img || "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=900&q=80"} alt={`${project.name} interior`} loading="lazy" />
+                  <img
+                    src={
+                      project.img ||
+                      "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=900&q=80"
+                    }
+                    alt={`${project.name} interior`}
+                    loading="lazy"
+                  />
                 </div>
                 <div className="project-row__body">
                   <div className="project-row__meta">

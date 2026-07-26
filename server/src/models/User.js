@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema(
     password: { type: String },
     role: { type: String, enum: ["admin", "manager", "viewer"], default: "viewer" },
     googleId: { type: String },
+    clerkUserId: { type: String, unique: true, sparse: true }, // added
     provider: { type: String, default: "local" },
   },
   { timestamps: true }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useClerk, useUser } from "@clerk/clerk-react";
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
 import ClientLogos from "./components/ClientLogos";
@@ -17,6 +18,8 @@ import "./App.css";
 export default function App() {
   const [authUser, setAuthUserState] = useState(getAuthUser());
   const [activeView, setActiveView] = useState("home");
+  const { isLoaded, isSignedIn } = useUser();
+  const { signOut } = useClerk();
 
   useEffect(() => {
     const syncAuth = () => setAuthUserState(getAuthUser());
@@ -32,6 +35,28 @@ export default function App() {
     setAuthUser(user);
     setAuthUserState(user);
   };
+
+  // Call this from any logout button. It clears local state AND
+  // ends the Clerk session, so both sources of truth stay in sync.
+  const handleLogout = async () => {
+    setAuthUser(null);
+    setAuthUserState(null);
+    window.dispatchEvent(new Event("auth:changed"));
+
+    if (isSignedIn) {
+      await signOut();
+    }
+  };
+
+  // Safety net: if the Clerk session ends for any reason (a
+  // SignOutButton elsewhere, session expiry, etc.) but local
+  // authUser wasn't cleared, clear it so App falls back to AuthPage.
+  useEffect(() => {
+    if (isLoaded && !isSignedIn && authUser) {
+      setAuthUser(null);
+      setAuthUserState(null);
+    }
+  }, [isLoaded, isSignedIn, authUser]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -49,11 +74,9 @@ export default function App() {
     }
   }, []);
 
-  const handleLogout = () => {
-    setAuthUser(null);
-    setAuthUserState(null);
-    window.dispatchEvent(new Event("auth:changed"));
-  };
+  if (!isLoaded) {
+    return null;
+  }
 
   if (!authUser) {
     return <AuthPage onAuth={handleAuth} />;
@@ -62,7 +85,7 @@ export default function App() {
   if (activeView === "studio") {
     return (
       <>
-        <Navbar activeView={activeView} onNavigate={setActiveView} />
+        <Navbar activeView={activeView} onNavigate={setActiveView} onLogout={handleLogout} />
         <InteriorDesignStudio onBack={() => setActiveView("home")} />
         <Footer />
       </>
@@ -71,7 +94,7 @@ export default function App() {
 
   return (
     <>
-      <Navbar activeView={activeView} onNavigate={setActiveView} />
+      <Navbar activeView={activeView} onNavigate={setActiveView} onLogout={handleLogout} />
       <main>
         <Hero />
         <ClientLogos />

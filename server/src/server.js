@@ -24,7 +24,7 @@ const app = express();
 
 const PORT = process.env.PORT || 5000;
 const NODE_ENV = process.env.NODE_ENV || "development";
-const LOCAL_MONGO_URI = "mongodb://127.0.0.1:27017/verandah_studio";
+const LOCAL_MONGO_URI = "mongodb+srv://imrohitsampannavar_db_user:rohit45@cluster0.eumsjxv.mongodb.net/?appName=Cluster0";
 const MONGO_URI = process.env.MONGO_URI || (NODE_ENV === "production" ? "" : LOCAL_MONGO_URI);
 
 if (!MONGO_URI) {

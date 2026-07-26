@@ -1,17 +1,49 @@
 import { useEffect, useMemo, useState } from "react";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { api, assetUrl } from "../lib/api";
 import Gallery3DPreview from "./Gallery3DPreview";
 
 const FALLBACK_IMAGES = [
-  { url: "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=800&q=80", alt: "Living room with linen sofa and brass floor lamp", span: "tall" },
-  { url: "https://images.unsplash.com/photo-1615873968403-89e068629265?auto=format&fit=crop&w=800&q=80", alt: "Minimal bedroom with wood headboard" },
-  { url: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=80", alt: "Kitchen with open wood shelving" },
-  { url: "https://images.unsplash.com/photo-1554995207-c18c203602cb?auto=format&fit=crop&w=800&q=80", alt: "Reading nook by a window", span: "tall" },
-  { url: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=800&q=80", alt: "Dining area with pendant lighting" },
-  { url: "https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=800&q=80", alt: "Bathroom with stone finishes" },
+  {
+    url: "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=800&q=80",
+    alt: "Living room with linen sofa and brass floor lamp",
+    span: "tall",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1615873968403-89e068629265?auto=format&fit=crop&w=800&q=80",
+    alt: "Minimal bedroom with wood headboard",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=80",
+    alt: "Kitchen with open wood shelving",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1554995207-c18c203602cb?auto=format&fit=crop&w=800&q=80",
+    alt: "Reading nook by a window",
+    span: "tall",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=800&q=80",
+    alt: "Dining area with pendant lighting",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=800&q=80",
+    alt: "Bathroom with stone finishes",
+  },
 ];
 
 const CATEGORIES = ["Residential", "Hospitality", "Commercial", "Other"];
+
+function getToastTheme() {
+  if (typeof document === "undefined") return "dark";
+  const attr = document.documentElement.getAttribute("data-theme");
+  if (attr === "light") return "light";
+  if (attr === "dark") return "dark";
+  return window.matchMedia("(prefers-color-scheme: light)").matches
+    ? "light"
+    : "dark";
+}
 
 function normalizeImages(images) {
   return images.map((img, index) => ({
@@ -56,8 +88,10 @@ export default function Gallery() {
         }
       } catch (err) {
         if (!ignore) {
-          setGalleryError(err.message || "Could not load gallery.");
+          const msg = err.message || "Could not load gallery.";
+          setGalleryError(msg);
           setGalleryStatus("error");
+          toast.error(msg, { theme: getToastTheme() });
         }
       }
     }
@@ -81,11 +115,14 @@ export default function Gallery() {
 
     const form = e.currentTarget;
     const formData = new FormData(form);
-    const files = formData.getAll("images").filter((file) => file instanceof File && file.size > 0);
+    const files = formData
+      .getAll("images")
+      .filter((file) => file instanceof File && file.size > 0);
 
     if (files.length === 0) {
       setUploadStatus("error");
       setUploadMessage("Choose at least one image.");
+      toast.error("Choose at least one image.", { theme: getToastTheme() });
       return;
     }
 
@@ -98,11 +135,17 @@ export default function Gallery() {
       setGalleryStatus("ready");
       setSelectedCount(0);
       setUploadStatus("sent");
-      setUploadMessage(`Uploaded ${files.length} image${files.length > 1 ? "s" : ""}.`);
+      const successMsg = `Uploaded ${files.length} image${
+        files.length > 1 ? "s" : ""
+      }.`;
+      setUploadMessage(successMsg);
+      toast.success(successMsg, { theme: getToastTheme() });
       form.reset();
     } catch (err) {
+      const msg = err.message || "Upload failed.";
       setUploadStatus("error");
-      setUploadMessage(err.message || "Upload failed.");
+      setUploadMessage(msg);
+      toast.error(msg, { theme: getToastTheme() });
     }
   };
 
@@ -112,7 +155,9 @@ export default function Gallery() {
     setDeletingId(id);
     try {
       await api.deleteGalleryImage(id);
-      setServerImages((current) => current.filter((img) => (img._id || img.id) !== id));
+      setServerImages((current) =>
+        current.filter((img) => (img._id || img.id) !== id)
+      );
       setPreviewModes((current) => {
         const next = { ...current };
         delete next[id];
@@ -120,9 +165,12 @@ export default function Gallery() {
       });
       setUploadStatus("idle");
       setUploadMessage("Image deleted.");
+      toast.success("Image deleted", { theme: getToastTheme() });
     } catch (err) {
+      const msg = err.message || "Delete failed.";
       setUploadStatus("error");
-      setUploadMessage(err.message || "Delete failed.");
+      setUploadMessage(msg);
+      toast.error(msg, { theme: getToastTheme() });
     } finally {
       setDeletingId(null);
     }
@@ -184,17 +232,40 @@ export default function Gallery() {
 
   return (
     <section id="gallery" className="section gallery">
+      <ToastContainer
+        position="bottom-right"
+        autoClose={3200}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+        theme={getToastTheme()}
+        toastStyle={{
+          fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+          fontSize: "0.9rem",
+          borderRadius: "10px",
+        }}
+      />
+
       <div className="section-head">
         <div>
           <span className="eyebrow">Gallery</span>
           <h2 className="section-title">Details worth a closer look.</h2>
         </div>
         <div className="gallery__side">
-          <p className="section-sub">A working mood board of finishes, textures and corners from recent installs.</p>
+          <p className="section-sub">
+            A working mood board of finishes, textures and corners from recent
+            installs.
+          </p>
           <form className="gallery-upload" onSubmit={handleUpload}>
             <div className="gallery-upload__row">
               <label className="gallery-upload__file" htmlFor="gallery-images">
-                {selectedCount > 0 ? `${selectedCount} selected` : "Choose photos"}
+                {selectedCount > 0
+                  ? `${selectedCount} selected`
+                  : "Choose photos"}
               </label>
               <input
                 className="gallery-upload__input"
@@ -203,20 +274,44 @@ export default function Gallery() {
                 type="file"
                 accept="image/png, image/jpeg, image/webp, image/gif, image/avif"
                 multiple
-                onChange={(event) => setSelectedCount(event.target.files?.length || 0)}
+                onChange={(event) =>
+                  setSelectedCount(event.target.files?.length || 0)
+                }
               />
-              <select name="category" defaultValue="Residential" aria-label="Gallery category">
+              <select
+                name="category"
+                defaultValue="Residential"
+                aria-label="Gallery category"
+              >
                 {CATEGORIES.map((category) => (
-                  <option key={category} value={category}>{category}</option>
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
                 ))}
               </select>
-              <input name="title" type="text" placeholder="Project title" aria-label="Project title" maxLength={80} />
-              <button className="btn primary" type="submit" disabled={uploadStatus === "uploading"}>
+              <input
+                name="title"
+                type="text"
+                placeholder="Project title"
+                aria-label="Project title"
+                maxLength={80}
+              />
+              <button
+                className="btn primary"
+                type="submit"
+                disabled={uploadStatus === "uploading"}
+              >
                 {uploadStatus === "uploading" ? "Uploading..." : "Upload photos"}
               </button>
             </div>
             {uploadMessage && (
-              <p className={`gallery-upload__note ${uploadStatus === "error" ? "gallery-upload__note--error" : ""}`}>
+              <p
+                className={`gallery-upload__note ${
+                  uploadStatus === "error"
+                    ? "gallery-upload__note--error"
+                    : ""
+                }`}
+              >
                 {uploadMessage}
               </p>
             )}
@@ -224,7 +319,9 @@ export default function Gallery() {
         </div>
       </div>
 
-      {galleryStatus === "loading" && <p className="gallery__status">Loading gallery from server...</p>}
+      {galleryStatus === "loading" && (
+        <p className="gallery__status">Loading gallery from server...</p>
+      )}
       {galleryStatus === "error" && (
         <p className="gallery__status gallery__status--error">
           Server gallery is unavailable: {galleryError}. Showing sample work.
@@ -235,36 +332,80 @@ export default function Gallery() {
       )}
 
       {viewerImage && (
-        <div className="gallery__viewer" role="dialog" aria-modal="true" aria-label="360 degree image preview" onPointerUp={handleViewerPointerUp} onPointerLeave={handleViewerPointerUp}>
+        <div
+          className="gallery__viewer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="360 degree image preview"
+          onPointerUp={handleViewerPointerUp}
+          onPointerLeave={handleViewerPointerUp}
+        >
           <div className="gallery__viewer__panel">
             <div className="gallery__viewer__toolbar">
               <div>
                 <p className="gallery__viewer__eyebrow">Full-screen 360° view</p>
                 <h3>{viewerImage.title || viewerImage.alt}</h3>
               </div>
-              <button type="button" className="gallery__viewer__close" onClick={closeViewer}>
+              <button
+                type="button"
+                className="gallery__viewer__close"
+                onClick={closeViewer}
+              >
                 Close
               </button>
             </div>
             <div className="gallery__viewer__controls">
               <label>
                 <span>Wireframe</span>
-                <input type="checkbox" checked={wireframe} onChange={(event) => setWireframe(event.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={wireframe}
+                  onChange={(event) => setWireframe(event.target.checked)}
+                />
               </label>
               <label>
                 <span>Edge opacity</span>
-                <input type="range" min="0.2" max="1" step="0.05" value={edgeOpacity} onChange={(event) => setEdgeOpacity(Number(event.target.value))} />
+                <input
+                  type="range"
+                  min="0.2"
+                  max="1"
+                  step="0.05"
+                  value={edgeOpacity}
+                  onChange={(event) =>
+                    setEdgeOpacity(Number(event.target.value))
+                  }
+                />
               </label>
               <label>
                 <span>Zoom</span>
-                <input type="range" min="0.9" max="1.4" step="0.01" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
+                <input
+                  type="range"
+                  min="0.9"
+                  max="1.4"
+                  step="0.01"
+                  value={zoom}
+                  onChange={(event) => setZoom(Number(event.target.value))}
+                />
               </label>
               <label>
                 <span>Rotation</span>
-                <input type="range" min="0.2" max="1" step="0.05" value={rotationSensitivity} onChange={(event) => setRotationSensitivity(Number(event.target.value))} />
+                <input
+                  type="range"
+                  min="0.2"
+                  max="1"
+                  step="0.05"
+                  value={rotationSensitivity}
+                  onChange={(event) =>
+                    setRotationSensitivity(Number(event.target.value))
+                  }
+                />
               </label>
             </div>
-            <div className="gallery__viewer__stage" onPointerDown={handleViewerPointerDown} onPointerMove={handleViewerPointerMove}>
+            <div
+              className="gallery__viewer__stage"
+              onPointerDown={handleViewerPointerDown}
+              onPointerMove={handleViewerPointerMove}
+            >
               <Gallery3DPreview
                 imageUrl={viewerImage.url}
                 rotation={viewerRotation}
@@ -274,7 +415,10 @@ export default function Gallery() {
                 alt={viewerImage.alt}
               />
             </div>
-            <p className="gallery__viewer__hint">Drag to rotate, then tune the wireframe look and motion to match the space.</p>
+            <p className="gallery__viewer__hint">
+              Drag to rotate, then tune the wireframe look and motion to match
+              the space.
+            </p>
           </div>
         </div>
       )}
@@ -285,18 +429,31 @@ export default function Gallery() {
             const mode = previewModes[img.id] || "normal";
 
             return (
-              <figure className={`gallery__item ${img.span === "tall" ? "gallery__item--tall" : ""}`} key={img.id}>
-                <div className="gallery__view-toggle" role="group" aria-label={`View options for ${img.alt || "image"}`}>
+              <figure
+                className={`gallery__item ${
+                  img.span === "tall" ? "gallery__item--tall" : ""
+                }`}
+                key={img.id}
+              >
+                <div
+                  className="gallery__view-toggle"
+                  role="group"
+                  aria-label={`View options for ${img.alt || "image"}`}
+                >
                   <button
                     type="button"
-                    className={`gallery__view-btn ${mode === "normal" ? "gallery__view-btn--active" : ""}`}
+                    className={`gallery__view-btn ${
+                      mode === "normal" ? "gallery__view-btn--active" : ""
+                    }`}
                     onClick={() => setPreviewMode(img.id, "normal")}
                   >
                     Normal
                   </button>
                   <button
                     type="button"
-                    className={`gallery__view-btn ${mode === "3d" ? "gallery__view-btn--active" : ""}`}
+                    className={`gallery__view-btn ${
+                      mode === "3d" ? "gallery__view-btn--active" : ""
+                    }`}
                     onClick={() => {
                       setPreviewMode(img.id, "3d");
                       openViewer(img);
